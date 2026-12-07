@@ -9,6 +9,7 @@ import type {
   EraRecord, EventRecord, LayerRecord, LocationRecord, MarkerTypeRecord,
   TimelineRecord, WorldRecord,
 } from '@atlas/shared';
+import { DEFAULT_LAYER_MASK, layerMaskSchema, type LayerMask } from '@atlas/shared';
 import { LayerGeometryDialog } from '../atlas/LayerGeometryDialog';
 import { TwoPointAlignDialog } from '../atlas/TwoPointAlignDialog';
 import { assetUrl } from '../atlas/geometry';
@@ -153,7 +154,7 @@ function defaults(props:Props):Record<string,unknown>{
     type:{name:'Новый тип',symbol:'◆',color:'#d6b77a',iconSvg:null},
     layer:{name:'Новый регион',parentId,image:null,width:1000,height:1000,
       x1:width*.25,y1:height*.25,x2:width*.75,y2:height*.75,
-      rotation:0,showAtZoom:1,fadeRange:.75,enabled:true,previewOpacity:.72},
+      rotation:0,showAtZoom:1,fadeRange:.75,enabled:true,previewOpacity:.72,mask:DEFAULT_LAYER_MASK},
     location:{name:'Новый маркер',type:type?.id??'',x:props.world.width/2,y:props.world.height/2,
       color:type?.color??'#d6b77a',minZoom:-6,description:'',article:'',tags:[]},
     timeline:{name:'Новый таймлайн',description:'',sortOrder:0,isDefault:false,status:'published'},
@@ -215,6 +216,7 @@ function payload(kind:EditorKind,draft:Record<string,unknown>,props:Props){
   }
   if(kind==='layer'){
     output.bounds={x1:output.x1,y1:output.y1,x2:output.x2,y2:output.y2};
+    output.mask=layerMaskSchema.parse(draft.mask??DEFAULT_LAYER_MASK);
     delete output.x1;delete output.y1;delete output.x2;delete output.y2;
   }
   if(kind==='timeline')output.worldId=props.world.id;
@@ -383,6 +385,9 @@ export const AtlasObjectEditor=forwardRef<AtlasObjectEditorHandle,Props>(functio
     image:props.world.image,width:props.world.width,height:props.world.height,name:'Карта мира',
   };
   const iconMode=draft.iconSvg?'svg':'emoji';
+  const parsedMask=layerMaskSchema.safeParse(draft.mask);
+  const mask=parsedMask.success?parsedMask.data:DEFAULT_LAYER_MASK;
+  const patchMask=(value:Partial<LayerMask>,key:string)=>patch({mask:{...mask,...value}},'mask:'+key);
 
   const articleWorkspace=props.target.kind==='location'&&props.target.section==='article';
   return <Box className={articleWorkspace
@@ -479,7 +484,35 @@ export const AtlasObjectEditor=forwardRef<AtlasObjectEditorHandle,Props>(functio
             }:undefined}/>)}
       </Stack>}
 
-      {(props.target.kind==='layer'||props.target.kind==='world')&&<>
+      {props.target.kind==='layer'&&<Box sx={{border:1,borderColor:'divider',borderRadius:1,p:1.5}}>
+         <Typography variant="subtitle2">Береговая маска</Typography>
+         <FormControlLabel control={<Checkbox checked={mask.enabled}
+           onChange={event=>patchMask({enabled:event.target.checked},'enabled')}/>}
+           label="Автоматически скрывать воду по краям"/>
+         {mask.enabled&&<Stack spacing={1}>
+           <FormControlLabel control={<Checkbox checked={mask.waterColor===null}
+             onChange={event=>patchMask({waterColor:event.target.checked?null:'#496f80'},'source')}/>}
+             label="Определять цвет воды по углам"/>
+           {mask.waterColor!==null&&<TextField type="color" size="small" label="Цвет воды"
+             value={mask.waterColor} onChange={event=>patchMask({waterColor:event.target.value},'color')}
+             slotProps={{inputLabel:{shrink:true}}}/>}
+           <Typography variant="caption">Чувствительность: {mask.tolerance}</Typography>
+           <Slider min={0} max={180} step={1} value={mask.tolerance}
+             onChange={(_event,value)=>patchMask({tolerance:Number(value)},'tolerance')}
+             aria-label="Чувствительность маски" valueLabelDisplay="auto"/>
+           <Typography variant="caption">Мягкость края: {mask.feather} (px маски)</Typography>
+           <Slider min={0} max={100} step={1} value={mask.feather}
+             onChange={(_event,value)=>patchMask({feather:Number(value)},'feather')}
+             aria-label="Мягкость края" valueLabelDisplay="auto"/>
+           <Typography variant="caption" color="text.secondary">
+             Предпросмотр на карте. Если вода не исчезла, выбери её цвет вручную или увеличь
+             чувствительность. Мягкость сглаживает берег и внешний край; 0 — резкая граница.
+             При неоднозначных углах или почти полном удалении изображения маска не применяется.
+             Исходный файл не меняется.
+           </Typography>
+         </Stack>}
+       </Box>}
+       {(props.target.kind==='layer'||props.target.kind==='world')&&<>
         {props.target.kind==='layer'&&<Box>
           <Stack direction="row" alignItems="center" gap={1}>
             <Typography variant="subtitle2" sx={{flex:1}}>Прозрачность предпросмотра</Typography>

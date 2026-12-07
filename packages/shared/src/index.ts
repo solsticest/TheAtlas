@@ -30,6 +30,16 @@ export const boundsSchema = z.object({
 });
 export type LayerBounds = z.infer<typeof boundsSchema>;
 
+export const layerMaskSchema = z.object({
+  enabled: z.boolean(),
+  waterColor: z.string().regex(/^#[0-9a-f]{6}$/i).nullable(),
+  tolerance: z.number().int().min(0).max(180),
+  feather: z.number().int().min(0).max(100),
+}).strict();
+export type LayerMask = z.infer<typeof layerMaskSchema>;
+export const DEFAULT_LAYER_MASK: LayerMask = {
+  enabled:false,waterColor:null,tolerance:45,feather:12,
+};
 export const layerSchema = z.object({
   id: z.string(),
   worldId: z.string(),
@@ -43,6 +53,7 @@ export const layerSchema = z.object({
   showAtZoom: z.number(),
   fadeRange: z.number(),
   enabled: z.boolean(),
+  mask: layerMaskSchema.optional(),
 }).passthrough();
 export type LayerRecord = z.infer<typeof layerSchema>;
 
@@ -137,6 +148,7 @@ export const layerEditSchema = z.object({
   showAtZoom: z.number().finite().min(-20).max(20),
   fadeRange: z.number().finite().min(0).max(20),
   enabled: z.boolean(),
+  mask: layerMaskSchema.optional(),
 }).strict().refine(v=>v.bounds.x2>v.bounds.x1 && v.bounds.y2>v.bounds.y1,
  {message:'Invalid bounds'});
 

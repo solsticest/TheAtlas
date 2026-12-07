@@ -163,7 +163,10 @@ export function registerAtlasAdmin(app:Express,db:PrismaClient){
     const newId=randomUUID();
     const l=await db.$transaction(async tx=>{
       const created=await tx.mapLayer.create({data:{
-        ...input,id:newId,sortOrder:order,bounds:JSON.stringify(input.bounds),raw:JSON.stringify({...input,id:newId}),
+        id:newId,worldId:input.worldId,name:input.name,parentId:input.parentId,
+        image:input.image,width:input.width,height:input.height,rotation:input.rotation,
+        showAtZoom:input.showAtZoom,fadeRange:input.fadeRange,enabled:input.enabled,
+        sortOrder:order,bounds:JSON.stringify(input.bounds),raw:JSON.stringify({...input,id:newId}),
       }});
       await recordHistory(tx,'layer','create',created.id,null,created);
       return created;

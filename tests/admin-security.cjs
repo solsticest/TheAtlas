@@ -455,6 +455,23 @@ test('One-admin security, draft isolation, safe CRUD, uploads and restorable bac
     assert.equal(historyRow.name,'History marker moved');
     assert.equal(historyRow.x,333);
 
+    const mask={enabled:true,waterColor:'#285078',tolerance:45,feather:12};
+    const maskLayer={worldId,name:'Mask test',parentId:null,image:null,width:100,height:100,
+      bounds:{x1:0,y1:0,x2:100,y2:100},rotation:0,showAtZoom:0,fadeRange:.75,enabled:true,mask};
+    const createdMaskLayer=await request('/api/admin/layers','POST',maskLayer);
+    assert.equal(createdMaskLayer.status,201,JSON.stringify(createdMaskLayer.data));
+    const maskId=createdMaskLayer.data.id;
+    const getMaskLayer=async()=>(await request('/api/worlds/'+worldId+'/layers')).data.find(row=>row.id===maskId);
+    assert.deepEqual((await getMaskLayer()).mask,mask);
+    const {worldId:ignoredWorld,mask:ignoredMask,...layerUpdate}=maskLayer;
+    assert.equal(ignoredWorld,worldId);assert.deepEqual(ignoredMask,mask);
+    assert.equal((await request('/api/admin/layers/'+maskId,'PATCH',layerUpdate)).status,200);
+    assert.deepEqual((await getMaskLayer()).mask,mask,'legacy update preserves mask');
+    const disabledMask={...mask,enabled:false};
+    assert.equal((await request('/api/admin/layers/'+maskId,'PATCH',{...layerUpdate,mask:disabledMask})).status,200);
+    assert.deepEqual((await getMaskLayer()).mask,disabledMask);
+    assert.equal((await request('/api/admin/layers/'+maskId,'PATCH',{...layerUpdate,mask:{...mask,tolerance:999}})).status,400);
+
     assert.equal((await request('/api/admin/timelines/'+published.data.id,'DELETE')).status,409);
     const fullBackupRoot=path.join(temp,'snapshots');
     const snapshot=await createBackup(db,fullBackupRoot,{kind:'full',prune:false});

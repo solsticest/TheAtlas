@@ -62,6 +62,7 @@ function layerPayload(layer:LayerRecord,name=layer.name){
     worldId:layer.worldId,name,parentId:layer.parentId,image:layer.image,
     width:layer.width,height:layer.height,bounds:layer.bounds,rotation:layer.rotation,
     showAtZoom:layer.showAtZoom,fadeRange:layer.fadeRange,enabled:layer.enabled,
+    ...(layer.mask?{mask:layer.mask}:{}),
   };
 }
 function eventPayload(event:EventRecord,title=event.title){
