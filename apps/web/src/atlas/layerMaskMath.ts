@@ -39,7 +39,7 @@ export function shorelineAlpha(
   function visit(p:number){
     if(background[p])return;
     const i=p*4;
-    const match=data[i+3]!===0||
+    const match=data[i+3]===0||
       (data[i]!-water[0])**2+(data[i+1]!-water[1])**2+(data[i+2]!-water[2])**2<=threshold;
     if(!match)return;
     background[p]=1;queue[tail++]=p;
