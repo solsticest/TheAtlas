@@ -29,7 +29,7 @@ async function generate(url:string,mask:LayerMask):Promise<Blob|null>{
   const alpha=shorelineAlpha(pixels.data,w,h,water,mask.tolerance,mask.feather);
   if(!alpha)return null;
   for(let p=0;p<alpha.length;p++){
-    const i=p*4;pixels.data[i]=255;pixels.data[i+1]=255;pixels.data[i+2]=255;pixels.data[i+3]=alpha[p];
+    const i=p*4;pixels.data[i]=255;pixels.data[i+1]=255;pixels.data[i+2]=255;pixels.data[i+3]=alpha[p]!;
   }
   ctx.putImageData(pixels,0,0);
   return new Promise(resolve=>canvas.toBlob(resolve,'image/png'));

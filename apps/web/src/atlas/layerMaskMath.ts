@@ -1,7 +1,7 @@
 // Pure pixel operations, independent of Leaflet and Canvas.
 type RGB=readonly [number,number,number];
 const distance2=(a:RGB,b:RGB)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
-const median=(values:number[])=>values.sort((a,b)=>a-b)[Math.floor(values.length/2)];
+const median=(values:number[])=>values.sort((a,b)=>a-b)[Math.floor(values.length/2)]!;
 
 export function parseWaterColor(hex:string):RGB{
   return [parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)];
@@ -9,11 +9,11 @@ export function parseWaterColor(hex:string):RGB{
 export function estimateWaterColor(data:Uint8ClampedArray,w:number,h:number):RGB|null{
   const side=Math.max(1,Math.min(12,Math.floor(Math.min(w,h)/8)));
   const corners:RGB[]=[];
-  for(const [x0,y0] of [[0,0],[w-side,0],[0,h-side],[w-side,h-side]]){
+  for(const [x0,y0] of [[0,0],[w-side,0],[0,h-side],[w-side,h-side]] as const){
     const r:number[]=[],g:number[]=[],b:number[]=[];
     for(let y=y0;y<y0+side;y++)for(let x=x0;x<x0+side;x++){
-      const i=(y*w+x)*4;if(data[i+3]<128)continue;
-      r.push(data[i]);g.push(data[i+1]);b.push(data[i+2]);
+      const i=(y*w+x)*4;if(data[i+3]!<128)continue;
+      r.push(data[i]!);g.push(data[i+1]!);b.push(data[i+2]!);
     }
     if(r.length>=side*side/2)corners.push([median(r),median(g),median(b)]);
   }
@@ -39,20 +39,20 @@ export function shorelineAlpha(
   function visit(p:number){
     if(background[p])return;
     const i=p*4;
-    const match=data[i+3]===0||
-      (data[i]-water[0])**2+(data[i+1]-water[1])**2+(data[i+2]-water[2])**2<=threshold;
+    const match=data[i+3]!===0||
+      (data[i]!-water[0])**2+(data[i+1]!-water[1])**2+(data[i+2]!-water[2])**2<=threshold;
     if(!match)return;
     background[p]=1;queue[tail++]=p;
-    if(data[i+3]>0)removed++;
+    if(data[i+3]!>0)removed++;
   }
   for(let x=0;x<w;x++){visit(x);visit((h-1)*w+x);}
   for(let y=0;y<h;y++){visit(y*w);visit(y*w+w-1);}
   while(head<tail){
-    const p=queue[head++],x=p%w;
+    const p=queue[head++]!,x=p%w;
     if(x>0)visit(p-1);if(x<w-1)visit(p+1);
     if(p>=w)visit(p-w);if(p<n-w)visit(p+w);
   }
-  for(let p=0;p<n;p++)if(data[p*4+3]>0)opaque++;
+  for(let p=0;p<n;p++)if(data[p*4+3]!>0)opaque++;
   if(!opaque||removed/opaque>=.995)return null;
   const alpha=new Uint8ClampedArray(n);
   if(feather<=0){
@@ -66,22 +66,22 @@ export function shorelineAlpha(
     dist[p]=background[p]?0:Math.min(cap,3*Math.min(x,y,w-1-x,h-1-y));
   }
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const p=y*w+x;let d=dist[p];
-    if(x>0)d=Math.min(d,dist[p-1]+3);
+    const p=y*w+x;let d=dist[p]!;
+    if(x>0)d=Math.min(d,dist[p-1]!+3);
     if(y>0){
-      d=Math.min(d,dist[p-w]+3);
-      if(x>0)d=Math.min(d,dist[p-w-1]+4);
-      if(x<w-1)d=Math.min(d,dist[p-w+1]+4);
+      d=Math.min(d,dist[p-w]!+3);
+      if(x>0)d=Math.min(d,dist[p-w-1]!+4);
+      if(x<w-1)d=Math.min(d,dist[p-w+1]!+4);
     }
     dist[p]=d;
   }
   for(let y=h-1;y>=0;y--)for(let x=w-1;x>=0;x--){
-    const p=y*w+x;let d=dist[p];
-    if(x<w-1)d=Math.min(d,dist[p+1]+3);
+    const p=y*w+x;let d=dist[p]!;
+    if(x<w-1)d=Math.min(d,dist[p+1]!+3);
     if(y<h-1){
-      d=Math.min(d,dist[p+w]+3);
-      if(x>0)d=Math.min(d,dist[p+w-1]+4);
-      if(x<w-1)d=Math.min(d,dist[p+w+1]+4);
+      d=Math.min(d,dist[p+w]!+3);
+      if(x>0)d=Math.min(d,dist[p+w-1]!+4);
+      if(x<w-1)d=Math.min(d,dist[p+w+1]!+4);
     }
     dist[p]=d;
     alpha[p]=Math.round(255*Math.min(1,d/cap));
