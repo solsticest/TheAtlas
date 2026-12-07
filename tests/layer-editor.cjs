@@ -41,6 +41,34 @@ test('Layer editor drag/resize is parent-relative and preserves valid bounds', a
 });
 
 
+test('Shoreline mask removes exterior water but preserves inland lakes',async()=>{
+  const {estimateWaterColor,shorelineAlpha,parseWaterColor}=await import('../apps/web/src/atlas/layerMaskMath.ts');
+  const w=15,h=15,data=new Uint8ClampedArray(w*h*4);
+  const water=[40,80,120],land=[170,140,90];
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const inland=x===7&&y===7;
+    const rgb=x>=3&&x<=11&&y>=3&&y<=11&&!inland?land:water;
+    data.set([...rgb,255],(y*w+x)*4);
+  }
+  assert.deepEqual(estimateWaterColor(data,w,h),water);
+  assert.deepEqual(parseWaterColor('#285078'),water);
+  const mask=shorelineAlpha(data,w,h,water,0,0);
+  assert.equal(mask[0],0);
+  assert.equal(mask[7*w+7],255);
+  assert.equal(mask[3*w+3],255);
+  const feather=shorelineAlpha(data,w,h,water,0,3);
+  assert.equal(feather[0],0);
+  assert.ok(feather[3*w+3]>0&&feather[3*w+3]<255);
+  assert.equal(feather[7*w+7],255);
+  assert.equal(shorelineAlpha(data,w,h,water,180,0),null);
+  const uniform=new Uint8ClampedArray(w*h*4);
+  for(let p=0;p<w*h;p++)uniform.set([...water,255],p*4);
+  assert.equal(shorelineAlpha(uniform,w,h,water,0,0),null);
+  const ambiguous=new Uint8ClampedArray(w*h*4);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)ambiguous.set([...(x<w/2?water:land),255],(y*w+x)*4);
+  assert.equal(estimateWaterColor(ambiguous,w,h),null);
+});
+
 test('Ctrl layer drag never mutates Leaflet global pan state',()=>{
   const root=path.resolve(__dirname,'..');
   for(const relative of [

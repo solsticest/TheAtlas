@@ -4,6 +4,8 @@ import type {
   EventRecord, LayerBounds, LayerRecord, LocationRecord, MarkerTypeRecord, WorldRecord,
 } from '@atlas/shared';
 import { assetUrl, depthOf, opacityAtZoom, worldBox } from './geometry';
+import { layerMaskSchema } from '@atlas/shared';
+import { bindLayerMask } from './layerMask';
 import {
   moveBoundsBy, moveHandle, resizeHandleWithAspect, type LayerHandle,
 } from './layerEditorMath';
@@ -174,12 +176,14 @@ export function LeafletAtlas({
 
     const layerObjects:{layer:LayerRecord;box:LayerBounds;overlay:L.ImageOverlay&{setRotation:(d:number)=>void}}[]=[];
     boxesRef.current=new Map();layerObjectsRef.current=new Map();
+    const disposeMasks:(()=>void)[]=[];
     for(const layer of [...layers].sort((a,b)=>depthOf(a,layers)-depthOf(b,layers))){
       const box=worldBox(world,layers,layer.id);if(!box||!layer.image)continue;
       boxesRef.current.set(layer.id,box);
       const overlay=new RotatableImageOverlay(assetUrl('maps',layer.image),leafletBounds(box),
         {pane:'atlasRegionPane',interactive:false,opacity:0});
       overlay.setRotation(layer.rotation);
+      disposeMasks.push(bindLayerMask(overlay,assetUrl('maps',layer.image),layer.mask));
       const object={layer,box,overlay};layerObjects.push(object);layerObjectsRef.current.set(layer.id,object);
     }
 
@@ -248,6 +252,7 @@ export function LeafletAtlas({
     return()=>{
       observer?.disconnect();cancelAnimationFrame(resizeFrame);
       if(mapRef.current===map)savedViewRef.current={center:map.getCenter(),zoom:map.getZoom()};
+      disposeMasks.forEach(dispose=>dispose());
       map.off();map.remove();mapRef.current=null;
       markersRef.current=new Map();markerLayerRef.current=null;eventLayerRef.current=null;
       eventMarkersRef.current=new Map();boxesRef.current=new Map();layerObjectsRef.current=new Map();
@@ -351,12 +356,14 @@ export function LeafletAtlas({
         x1:Number(draft.x1),y1:Number(draft.y1),x2:Number(draft.x2),y2:Number(draft.y2),
       };
       const id=preview.target.id??'__draft_layer__';
-      const makeSynthetic=(bounds:LayerBounds):LayerRecord=>({
+      const parsedMask=layerMaskSchema.safeParse(draft.mask);
+       const makeSynthetic=(bounds:LayerBounds):LayerRecord=>({
         id,worldId:world.id,name:String(draft.name??'Новый регион'),
         parentId:draft.parentId?String(draft.parentId):null,
         image:String(draft.image),width:Number(draft.width),height:Number(draft.height),bounds,
         rotation:Number(draft.rotation??0),showAtZoom:Number(draft.showAtZoom??0),
         fadeRange:Number(draft.fadeRange??.75),enabled:Boolean(draft.enabled??true),
+         mask:parsedMask.success?parsedMask.data:undefined,
       });
       const makeList=(bounds:LayerBounds)=>{
         const synthetic=makeSynthetic(bounds);
@@ -383,7 +390,8 @@ export function LeafletAtlas({
         const previewOpacity=Math.max(.05,Math.min(1,Number(draft.previewOpacity??.72)));
         const overlay=new RotatableImageOverlay(assetUrl('maps',initialSynthetic.image!),leafletBounds(box),
           {pane:'atlasDraftPane',interactive:false,opacity:previewOpacity});
-        overlay.setRotation(initialSynthetic.rotation);overlay.addTo(draftLayer);
+        const disposeMask=bindLayerMask(overlay,assetUrl('maps',initialSynthetic.image!),initialSynthetic.mask,180);
+         overlay.addTo(draftLayer);overlay.setRotation(initialSynthetic.rotation);
         let shiftDown=false,ctrlMoveActive=false;
         const aspectRatio=Number(draft.width)>0&&Number(draft.height)>0
           ?Number(draft.width)/Number(draft.height)
@@ -513,6 +521,7 @@ export function LeafletAtlas({
         container?.addEventListener('mousedown',beginCtrlMove,true);
 
         cleanupLayerInteraction=()=>{
+           disposeMask();
           window.removeEventListener('keydown',keyDown);
           window.removeEventListener('keyup',keyUp);
           window.removeEventListener('blur',resetInteraction);
